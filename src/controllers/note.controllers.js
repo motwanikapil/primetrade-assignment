@@ -4,31 +4,35 @@ const LIMIT = 10;
 const PAGE_SIZE = 50;
 
 export const getAllNotes = async (req, res) => {
-	let { page, pageSize } = req.params;
+  let { page, pageSize } = req.query;
 
-	page = page || 1;
-	pageSize = pageSize || PAGE_SIZE;
+  page = parseInt(page || 1);
+  pageSize = parseInt(pageSize || PAGE_SIZE);
 
-	const notes = await Note.aggregate([
-		{
-			$facet: {
-				metadata: [{ $count: "totalCount" }],
-				data: [{ $skip: (page - 1) * pageSize }, { $limit: pageSize }],
-			},
-		},
-	]);
+  const notes = await Note.aggregate([
+    {
+      $sort: { createdAt: -1 } // latest first
+    },
+    {
+      $facet: {
+        metadata: [{ $count: "totalCount" }],
+        data: [
+          { $skip: (page - 1) * pageSize },
+          { $limit: pageSize },
+        ],
+      },
+    },
+  ]);
 
-	return res.status(200).json({
-		success: true,
-		notes: {
-			metadata: {
-				totalCount: notes?.[0].metadata[0]?.totalCount || 0,
-				page,
-				pageSize,
-			},
-			data: notes[0].data,
-		},
-	});
+  return res.status(200).json({
+    success: true,
+    metadata: {
+      totalCount: notes?.[0].metadata[0]?.totalCount || 0,
+      page,
+      pageSize,
+    },
+    data: notes[0].data,
+  });
 };
 
 export const add = async (req, res) => {
@@ -45,7 +49,7 @@ export const add = async (req, res) => {
 		return res.status(201).json({ message: "note created successfully" });
 	} catch (error) {
 		console.error("error occured in adding note ", error);
-		return status.status(500).json({
+		return res.status(500).json({
 			message: "error occured while adding note",
 			success: false,
 		});
@@ -66,7 +70,7 @@ export const remove = async (req, res) => {
 		return res.status(200).json({ message: "note removed successfully" });
 	} catch (error) {
 		console.error("error occured in removing note ", error);
-		return status.status(500).json({
+		return res.status(500).json({
 			message: "error occured while removing note",
 			success: false,
 		});
@@ -83,7 +87,7 @@ export const update = async (req, res) => {
 		const result = await Note.findOne({ _id: id });
 
 		if (!result)
-			return res.status(404).json({ message: "note note found" });
+			return res.status(404).json({ message: "note not found" });
 
 		if (title && title.trim()) {
 			result.title = title;
@@ -95,13 +99,13 @@ export const update = async (req, res) => {
 
 		const saved = await result.save();
 
-		if (!saved) res.status(400).json({ message: "note updation failed" });
+		if (!saved) return res.status(400).json({ message: "note updation failed" });
 
 		return res.status(200).json({ message: "note updated successfully" });
 	} catch (error) {
-		console.error("error occured in removing note ", error);
-		return status.status(500).json({
-			message: "error occured while removing note",
+		console.error("error occured in updating note ", error);
+		return res.status(500).json({
+			message: "error occured while updating note",
 			success: false,
 		});
 	}
